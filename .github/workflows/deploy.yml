@@ -15,65 +15,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Inject API Key
-        env:
-          SECRET_KEY_PRIMARY: ${{ secrets.GEMINI_API_KEY }}
-          SECRET_KEY_SECONDARY: ${{ secrets.NEXT_PUBLIC_GEMINI_API_KEY }}
-        run: |
-          echo "Iniciando processo de injeção de segredos..."
-          
-          # Prioriza GEMINI_API_KEY, depois NEXT_PUBLIC_GEMINI_API_KEY
-          KEY="$SECRET_KEY_PRIMARY"
-          if [ -z "$KEY" ]; then
-            KEY="$SECRET_KEY_SECONDARY"
-          fi
 
-          if [ -z "$KEY" ]; then
-            echo "::error::ERRO: Nenhuma chave (GEMINI_API_KEY ou NEXT_PUBLIC_GEMINI_API_KEY) foi encontrada nos Secrets do GitHub."
-            echo "Por favor, vá em Settings > Secrets and variables > Actions e adicione GEMINI_API_KEY."
-            exit 1
-          fi
-
-          export FINAL_KEY="$KEY"
-
-          node -e "
-            const fs = require('fs');
-            const path = require('path');
-            const key = process.env.FINAL_KEY.trim();
-            
-            console.log('Chave carregada: ' + key.length + ' caracteres.');
-            console.log('Buscando arquivos .html para injeção...');
-
-            function processFiles(dir) {
-              const entries = fs.readdirSync(dir, { withFileTypes: true });
-              for (const entry of entries) {
-                const res = path.resolve(dir, entry.name);
-                if (entry.isDirectory()) {
-                  if (entry.name !== 'node_modules' && entry.name !== '.git' && entry.name !== 'dist') processFiles(res);
-                } else if (entry.name.endsWith('.html')) {
-                  let content = fs.readFileSync(res, 'utf8');
-                  if (content.includes('PLACEHOLDER_GEMINI_API_KEY')) {
-                    const newContent = content.split('PLACEHOLDER_GEMINI_API_KEY').join(key);
-                    fs.writeFileSync(res, newContent);
-                    console.log('  [SUCESSO] Chave injetada no arquivo: ' + entry.name);
-                  }
-                }
-              }
-            }
-            processFiles('.');
-          "
       - name: Setup Pages
-        uses: actions/configure-pages@v4
+        uses: actions/configure-pages@v5
+
+      - name: Build static files
+        run: |
+          mkdir -p dist
+          cp *.html dist/
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          # Deploy the root folder containing index.html
-          path: .
+          path: ./dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
