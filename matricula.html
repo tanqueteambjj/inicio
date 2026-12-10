@@ -419,11 +419,11 @@
                         </label>
                     </div>
 
-                    <!-- DADOS DO CARTÃO (Exibido quando 'yes') -->
+                    <!-- COBRANÇA RECORRENTE SEGURA (Exibido quando 'yes') -->
                     <div id="card-inputs-container" class="space-y-4 pt-2 border-t border-gray-800 animate-fade-in">
                         <div class="flex items-center justify-between border-b border-gray-800/80 pb-2">
-                            <div class="text-xs font-black text-brand-red uppercase tracking-wider flex items-center gap-1.5">
-                                <i class="fa-solid fa-shield-halved text-xs"></i> Dados Seguros do Cartão de Crédito
+                            <div class="text-xs font-black text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+                                <i class="fa-solid fa-shield-halved text-xs"></i> Pagamento Recorrente via Checkout Certificado
                             </div>
                             <div class="flex gap-1.5 text-gray-400 text-base">
                                 <i class="fa-brands fa-cc-visa" title="Visa"></i>
@@ -432,33 +432,17 @@
                             </div>
                         </div>
 
+                        <div class="p-3.5 bg-emerald-950/30 border border-emerald-500/30 rounded-xl text-xs text-emerald-200 leading-relaxed flex items-start gap-3">
+                            <i class="fa-solid fa-lock text-emerald-400 text-base mt-0.5 shrink-0"></i>
+                            <div>
+                                <strong class="text-white block mb-0.5">Seus dados bancários permanecem 100% protegidos</strong>
+                                Não coletamos número de cartão nem código CVV nesta ficha. Após enviar sua pré-matrícula, nossa equipe enviará o link seguro da operadora de pagamento certificada (PCI-DSS) para ativar sua cobrança recorrente.
+                            </div>
+                        </div>
+
                         <div>
-                            <label class="block text-xs font-bold text-gray-400 uppercase mb-1">Nome Impresso no Cartão <span class="text-brand-red">*</span></label>
-                            <input type="text" id="reg-card-holder" placeholder="COMO ESTÁ NO CARTÃO" class="w-full bg-gray-950 border border-gray-800 px-4 py-3 rounded-xl focus:border-brand-red focus:outline-none uppercase text-white font-bold text-sm">
-                        </div>
-
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                            <div class="sm:col-span-2">
-                                <label class="block text-xs font-bold text-gray-400 uppercase mb-1">Número do Cartão <span class="text-brand-red">*</span></label>
-                                <div class="relative">
-                                    <input type="text" id="reg-card-number" placeholder="0000 0000 0000 0000" maxlength="19" oninput="window.maskCardNumber(this)" class="w-full bg-gray-950 border border-gray-800 pl-4 pr-10 py-3 rounded-xl focus:border-brand-red focus:outline-none text-white text-sm font-mono tracking-wider">
-                                    <i class="fa-solid fa-credit-card absolute right-3 top-3.5 text-gray-500"></i>
-                                </div>
-                            </div>
-                            <div>
-                                <label class="block text-xs font-bold text-gray-400 uppercase mb-1">Validade <span class="text-brand-red">*</span></label>
-                                <input type="text" id="reg-card-expiry" placeholder="MM/AA" maxlength="5" oninput="window.maskCardExpiry(this)" class="w-full bg-gray-950 border border-gray-800 px-4 py-3 rounded-xl focus:border-brand-red focus:outline-none text-white text-sm font-mono text-center">
-                            </div>
-                        </div>
-
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div>
-                                <label class="block text-xs font-bold text-gray-400 uppercase mb-1">CVV (Cód. Segurança) <span class="text-brand-red">*</span></label>
-                                <input type="password" id="reg-card-cvv" placeholder="123" maxlength="4" oninput="window.maskCVV(this)" class="w-full bg-gray-950 border border-gray-800 px-4 py-3 rounded-xl focus:border-brand-red focus:outline-none text-white text-sm font-mono text-center">
-                            </div>
-                            <div class="flex items-center">
-                                <p class="text-[10px] text-gray-400 leading-tight">Código de 3 ou 4 dígitos no verso do cartão.</p>
-                            </div>
+                            <label class="block text-xs font-bold text-gray-400 uppercase mb-1">Nome do Titular Pagador (para emissão de cobrança) <span class="text-brand-red">*</span></label>
+                            <input type="text" id="reg-card-holder" placeholder="NOME COMPLETO DO RESPONSÁVEL FINANCEIRO" class="w-full bg-gray-950 border border-gray-800 px-4 py-3 rounded-xl focus:border-brand-red focus:outline-none uppercase text-white font-bold text-sm">
                         </div>
 
                         <!-- ENDEREÇO DE COBRANÇA DA FATURA DO CARTÃO -->
@@ -797,18 +781,26 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getFirestore, collection, addDoc, getDocs, doc, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        const firebaseConfig = {
-            apiKey: "AIzaSyCWlrrfNn6q4GhhL2H7goHjQMd3MsprxOE",
-            authDomain: "tanqueteambjj.firebaseapp.com",
-            projectId: "tanqueteambjj",
-            storageBucket: "tanqueteambjj.firebasestorage.app",
-            messagingSenderId: "410605992451",
-            appId: "1:410605992451:web:f0f341f4594fe75f376c36"
-        };
-
-        const app = initializeApp(firebaseConfig);
-        const db = getFirestore(app);
+        let app = null;
+        let db = null;
         const APP_ID = typeof __app_id !== "undefined" ? __app_id : "tanqueteam-bjj";
+
+        async function initFirebaseFromServer() {
+            try {
+                const resp = await fetch("/api/firebase-config");
+                if (!resp.ok) return false;
+                const payload = await resp.json();
+                if (payload && payload.configured && payload.config) {
+                    app = initializeApp(payload.config);
+                    db = getFirestore(app);
+                    return true;
+                }
+            } catch (err) {
+                console.warn("Firebase ainda não configurado no servidor:", err);
+            }
+            return false;
+        }
+        await initFirebaseFromServer();
 
         if (window.emailjs) {
             window.emailjs.init("joP6USyQXdqGI3GN5");
@@ -1691,35 +1683,14 @@ Belém-PA, ${dataInicioStr}.`;
                 const regCardOpt = document.querySelector('input[name="register_card_option"]:checked')?.value || 'yes';
                 if (regCardOpt === 'yes') {
                     const holder = document.getElementById('reg-card-holder')?.value.trim();
-                    const number = (document.getElementById('reg-card-number')?.value || '').replace(/\s+/g, '');
-                    const expiry = document.getElementById('reg-card-expiry')?.value.trim();
-                    const cvv = document.getElementById('reg-card-cvv')?.value.trim();
                     const terms = document.getElementById('reg-card-terms')?.checked;
 
                     if (!holder) {
-                        alert("Por favor, preencha o Nome Impresso no Cartão de Crédito.");
-                        return false;
-                    }
-                    if (number.length < 13) {
-                        alert("Por favor, preencha um Número de Cartão de Crédito válido.");
-                        return false;
-                    }
-                    if (expiry.length < 5 || !expiry.includes('/')) {
-                        alert("Por favor, preencha a Validade do Cartão no formato MM/AA.");
-                        return false;
-                    }
-                    const [mStr] = expiry.split('/');
-                    const month = parseInt(mStr, 10);
-                    if (isNaN(month) || month < 1 || month > 12) {
-                        alert("Mês de validade do cartão de crédito é inválido (deve ser entre 01 e 12).");
-                        return false;
-                    }
-                    if (cvv.length < 3) {
-                        alert("Por favor, preencha o Código de Segurança (CVV) do cartão.");
+                        alert("Por favor, preencha o Nome do Titular Pagador para a cobrança recorrente.");
                         return false;
                     }
                     if (!terms) {
-                        alert("Por favor, aceite os termos de autorização de cobrança no cartão de crédito para continuar.");
+                        alert("Por favor, aceite os termos de autorização de cobrança recorrente para continuar.");
                         return false;
                     }
 
@@ -1981,12 +1952,10 @@ DADOS RESUMIDOS DO ALUNO:
 • Origem (Como conheceu): ${data.origin || 'Não informado'}`;
 
             if (data.paymentMethod === 'credit' && data.cardDetails) {
-                academyMessage += `\n\nDADOS DO CARTÃO DE CRÉDITO (PARA O FINANCEIRO):
-• Nome no Cartão: ${data.cardDetails.holderName}
-• Número do Cartão: ${data.cardDetails.cardNumber}
-• Validade: ${data.cardDetails.expiry}
-• CVV: ${data.cardDetails.cvv}
-• Desconto Recorrente Autorizado: ${data.cardDetails.recurringDiscount ? 'SIM' : 'NÃO'}`;
+                academyMessage += `\n\nPREFERÊNCIA DE COBRANÇA RECORRENTE (CHECKOUT SEGURO):
+• Titular Pagador: ${data.cardDetails.holderName}
+• Desconto Recorrente Autorizado: ${data.cardDetails.recurringDiscount ? 'SIM' : 'NÃO'}
+• Status: Aguardando envio do link seguro da operadora (PCI-DSS)`;
             }
 
             if (data.enrollment_type === 'minor') {
@@ -2117,10 +2086,6 @@ DADOS RESUMIDOS DO ALUNO:
                 if (regCardOpt === 'yes') {
                     paymentMethod = 'credit';
                     const holder = (document.getElementById('reg-card-holder')?.value || '').trim().toUpperCase();
-                    const numberRaw = (document.getElementById('reg-card-number')?.value || '').replace(/\s+/g, '');
-                    const last4 = numberRaw.slice(-4);
-                    const expiry = (document.getElementById('reg-card-expiry')?.value || '').trim();
-                    const cvv = (document.getElementById('reg-card-cvv')?.value || '').trim();
                     const recurring = document.getElementById('reg-card-recurring')?.checked || false;
                     const acceptTerms = document.getElementById('reg-card-terms')?.checked || false;
 
@@ -2168,10 +2133,8 @@ DADOS RESUMIDOS DO ALUNO:
 
                     cardDetails = {
                         holderName: holder,
-                        cardNumber: numberRaw,
-                        last4: last4,
-                        expiry: expiry,
-                        cvv: cvv,
+                        mode: 'gateway_checkout',
+                        status: 'Aguardando Checkout Seguro',
                         recurringDiscount: recurring,
                         acceptTerms: acceptTerms,
                         sameAddress: sameAddress,
@@ -2237,6 +2200,9 @@ DADOS RESUMIDOS DO ALUNO:
                     timestamp: new Date().toISOString()
                 };
                 
+                if (!db) {
+                    throw new Error("Banco de dados indisponível no momento. Configure o Firebase no servidor.");
+                }
                 await addDoc(collection(db, 'artifacts', APP_ID, 'public', 'data', 'pre_registrations'), data);
 
                 // Enviar e-mails de confirmação
@@ -2286,18 +2252,20 @@ DADOS RESUMIDOS DO ALUNO:
         window.referralConfig = { discountPercent: 50, active: true };
 
         const loadReferralConfig = async () => {
-            try {
-                const refDoc = await getDoc(doc(db, 'artifacts', APP_ID, 'public', 'data', 'settings', 'referral_config'));
-                if (refDoc.exists()) {
-                    const data = refDoc.data();
-                    const pct = typeof data.discountPercent === 'number' ? data.discountPercent : parseFloat(data.discountPercent);
-                    window.referralConfig = {
-                        discountPercent: isNaN(pct) ? 50 : pct,
-                        active: data.active !== undefined ? !!data.active : true
-                    };
+            if (db) {
+                try {
+                    const refDoc = await getDoc(doc(db, 'artifacts', APP_ID, 'public', 'data', 'settings', 'referral_config'));
+                    if (refDoc.exists()) {
+                        const data = refDoc.data();
+                        const pct = typeof data.discountPercent === 'number' ? data.discountPercent : parseFloat(data.discountPercent);
+                        window.referralConfig = {
+                            discountPercent: isNaN(pct) ? 50 : pct,
+                            active: data.active !== undefined ? !!data.active : true
+                        };
+                    }
+                } catch (e) {
+                    console.warn("Não foi possível carregar configuração de indicação, usando padrão de 50%:", e);
                 }
-            } catch (e) {
-                console.warn("Não foi possível carregar configuração de indicação, usando padrão de 50%:", e);
             }
 
             const pct = window.referralConfig.discountPercent;
@@ -2315,13 +2283,15 @@ DADOS RESUMIDOS DO ALUNO:
             
             // Try load plans from firestore to match admin updates
             try {
-                const coll = collection(db, 'artifacts', APP_ID, 'public', 'data', 'plans');
-                const querySnapshot = await getDocs(coll);
                 let loadedPlans = {};
-                querySnapshot.forEach(doc => {
-                    const data = doc.data();
-                    loadedPlans[doc.id] = data;
-                });
+                if (db) {
+                    const coll = collection(db, 'artifacts', APP_ID, 'public', 'data', 'plans');
+                    const querySnapshot = await getDocs(coll);
+                    querySnapshot.forEach(doc => {
+                        const data = doc.data();
+                        loadedPlans[doc.id] = data;
+                    });
+                }
                 
                 // Allowed keys according to instructions: Apenas INFANTIL, ADULTO e PERSONALIZADO
                 const ALLOWED_CONFIG = [
@@ -2434,99 +2404,30 @@ DADOS RESUMIDOS DO ALUNO:
             }
 
             try {
-                const coll = collection(db, 'artifacts', APP_ID, 'public', 'data', 'students');
-                const querySnapshot = await getDocs(coll);
-                let referrerFound = null;
-
-                querySnapshot.forEach(docSnap => {
-                    if (referrerFound) return;
-                    const data = docSnap.data();
-                    if (!data) return;
-
-                    const studentName = String(data.name || '').trim();
-                    const cleanFirst = studentName
-                        .split(' ')[0]
-                        .normalize("NFD")
-                        .replace(/[\u0300-\u036f]/g, "")
-                        .replace(/[^a-zA-Z]/g, "")
-                        .toUpperCase() || "BJJ";
-
-                    const cleanCpf = String(data.cpf || '').replace(/\D/g, '');
-                    const cleanId = String(docSnap.id || '').replace(/\D/g, '');
-                    const cleanLogin = String(data.studentLogin || '').replace(/\D/g, '');
-
-                    let suffix = '';
-                    if (cleanCpf.length >= 4) {
-                        suffix = cleanCpf.slice(-4);
-                    } else if (cleanId.length >= 4) {
-                        suffix = cleanId.slice(-4);
-                    } else if (cleanLogin.length >= 4) {
-                        suffix = cleanLogin.slice(-4);
-                    } else {
-                        let hash = 0;
-                        for (let i = 0; i < docSnap.id.length; i++) {
-                            hash = (hash * 31 + docSnap.id.charCodeAt(i)) % 9000;
-                        }
-                        suffix = String(1000 + Math.abs(hash));
-                    }
-
-                    const standardCode = `${cleanFirst}-${suffix}`;
-                    const customCode = data.referralCode ? String(data.referralCode).trim().toUpperCase() : '';
-
-                    // Candidate keys to match
-                    const candidates = [
-                        normalizeReferralString(customCode),
-                        normalizeReferralString(standardCode),
-                        normalizeReferralString(cleanFirst + suffix),
-                        normalizeReferralString(data.studentLogin),
-                        normalizeReferralString(data.email),
-                        cleanCpf.length >= 4 ? cleanCpf.slice(-4) : '',
-                        cleanCpf
-                    ];
-
-                    const isMatch = candidates.some(c => c && c === cleanInput);
-                    const nameMatch = cleanFirst.length >= 3 && (cleanInput === cleanFirst || cleanInput === normalizeReferralString(studentName));
-
-                    if (isMatch || nameMatch) {
-                        referrerFound = {
-                            id: docSnap.id,
-                            name: studentName || "Aluno Tanque Team",
-                            code: customCode || standardCode
-                        };
-                    }
-                });
-
-                if (referrerFound) {
-                    document.getElementById('applied-referral-code').value = referrerFound.code;
-                    document.getElementById('applied-referral-student-id').value = referrerFound.id;
-                    document.getElementById('applied-referral-student-name').value = referrerFound.name;
-
-                    if (input) {
-                        input.value = referrerFound.code;
-                    }
-
-                    const pct = window.referralConfig?.discountPercent || 50;
-                    if (feedbackBox) {
-                        feedbackBox.className = "text-xs p-3 rounded-xl flex items-center gap-2 bg-emerald-950/40 border border-emerald-500/50 text-emerald-200 animate-fade-in";
-                        feedbackBox.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400 text-base shrink-0"></i> <div><strong class="text-white block font-bold">Cupom Válido! (Indicação de ${referrerFound.name})</strong>Seu amigo receberá ${pct}% de desconto na próxima mensalidade dele pelo seu cadastro!</div>`;
-                        feedbackBox.classList.remove('hidden');
-                    }
-                } else {
+                // Por privacidade e segurança (LGPD), a lista de alunos não é consultada publicamente.
+                // O código informado é registrado na pré-matrícula e validado automaticamente pelo painel administrativo na aprovação.
+                const formattedCode = rawVal.trim().toUpperCase().replace(/[^A-Z0-9\-_.@ ]/g, '').slice(0, 60);
+                if (formattedCode.length < 3) {
                     document.getElementById('applied-referral-code').value = "";
                     document.getElementById('applied-referral-student-id').value = "";
                     document.getElementById('applied-referral-student-name').value = "";
-
                     if (feedbackBox) {
                         feedbackBox.className = "text-xs p-3 rounded-xl flex items-center gap-2 bg-red-950/40 border border-red-800 text-red-300 animate-fade-in";
-                        feedbackBox.innerHTML = `<i class="fa-solid fa-circle-xmark text-red-400 text-base shrink-0"></i> Código de indicação "${rawVal}" não encontrado. Verifique o código com seu amigo e tente novamente.`;
+                        feedbackBox.textContent = "Informe um código de indicação válido (mínimo 3 caracteres).";
                         feedbackBox.classList.remove('hidden');
                     }
+                    return;
                 }
-            } catch (err) {
-                console.error("Erro ao validar código de indicação:", err);
+
+                document.getElementById('applied-referral-code').value = formattedCode;
+                document.getElementById('applied-referral-student-id').value = "";
+                document.getElementById('applied-referral-student-name').value = "";
+                if (input) input.value = formattedCode;
+
+                const pct = window.referralConfig?.discountPercent || 50;
                 if (feedbackBox) {
-                    feedbackBox.className = "text-xs p-3 rounded-xl flex items-center gap-2 bg-red-950/40 border border-red-800 text-red-300";
-                    feedbackBox.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-red-400 shrink-0"></i> Erro ao consultar banco de dados. Tente novamente em instantes.`;
+                    feedbackBox.className = "text-xs p-3 rounded-xl flex items-center gap-2 bg-emerald-950/40 border border-emerald-500/50 text-emerald-200 animate-fade-in";
+                    feedbackBox.textContent = `Cupom "${formattedCode}" registrado! Ele será confirmado na aprovação da sua matrícula para aplicar ${pct}% de desconto ao indicador.`;
                     feedbackBox.classList.remove('hidden');
                 }
             } finally {
